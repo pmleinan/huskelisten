@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0f1117">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Huskelisten">
+<title>Huskelisten</title>
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #181c27;
+    --surface2: #1e2335;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --text: #e8eaf0;
+    --muted: #7a8099;
+    --accent-shop: #4ade80;
+    --accent-shop-dim: rgba(74,222,128,0.12);
+    --accent-task: #60a5fa;
+    --accent-task-dim: rgba(96,165,250,0.12);
+    --danger: #f87171;
+    --radius: 14px;
+    --radius-sm: 8px;
+    --mono: 'DM Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    max-width: 480px;
+    margin: 0 auto;
+    overflow-x: hidden;
+  }
+
+  .sync-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 20px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+    min-height: 28px;
+    transition: all 0.3s;
+  }
+  .sync-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--muted);
+    flex-shrink: 0;
+    transition: background 0.3s;
+  }
+  .sync-bar.synced .sync-dot { background: var(--accent-shop); }
+  .sync-bar.syncing .sync-dot { background: #fbbf24; animation: blink 1s infinite; }
+  .sync-bar.error .sync-dot { background: var(--danger); }
+  .sync-bar.synced { color: rgba(74,222,128,0.6); }
+  .sync-bar.syncing { color: rgba(251,191,36,0.7); }
+  .sync-bar.error { color: rgba(248,113,113,0.7); }
+
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  header {
+    padding: 44px 20px 0;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--bg);
+  }
+
+  .header-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+  }
+
+  .app-wordmark {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .notif-btn {
+    background: var(--surface);
+    border: 0.5px solid var(--border2);
+    border-radius: var(--radius-sm);
+    color: var(--muted);
+    font-size: 11px;
+    font-family: var(--mono);
+    padding: 6px 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .notif-btn:hover { border-color: var(--accent-task); color: var(--accent-task); }
+  .notif-btn.granted { color: var(--accent-shop); border-color: rgba(74,222,128,0.3); }
+
+  .tabs {
+    display: flex;
+    gap: 4px;
+    padding: 0 0 16px;
+    border-bottom: 0.5px solid var(--border);
+  }
+
+  .tab {
+    flex: 1;
+    padding: 10px 0;
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--sans);
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center; gap: 7px;
+  }
+
+  .tab .count {
+    font-family: var(--mono);
+    font-size: 10px;
+    background: var(--surface2);
+    padding: 1px 6px;
+    border-radius: 20px;
+    min-width: 20px;
+    text-align: center;
+  }
+
+  .tab.active[data-tab="shop"] { background: var(--accent-shop-dim); border-color: rgba(74,222,128,0.3); color: var(--accent-shop); }
+  .tab.active[data-tab="tasks"] { background: var(--accent-task-dim); border-color: rgba(96,165,250,0.3); color: var(--accent-task); }
+
+  main { flex: 1; padding: 20px; padding-bottom: 120px; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .input-bar { display: flex; gap: 8px; margin-bottom: 24px; align-items: stretch; }
+
+  .input-bar input[type="text"] {
+    flex: 1;
+    background: var(--surface);
+    border: 0.5px solid var(--border2);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 15px;
+    padding: 12px 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .input-bar input[type="text"]:focus { border-color: var(--accent-shop); }
+  #task-input:focus { border-color: var(--accent-task); }
+
+  .add-btn {
+    background: var(--accent-shop);
+    border: none;
+    border-radius: var(--radius-sm);
+    color: #0a1a0f;
+    font-size: 20px;
+    width: 44px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 600;
+    transition: transform 0.15s;
+    flex-shrink: 0;
+  }
+  .add-btn:active { transform: scale(0.93); }
+  .add-btn.task-btn { background: var(--accent-task); color: #071428; }
+
+  .datetime-row { display: flex; gap: 8px; margin-bottom: 16px; }
+
+  .datetime-row input {
+    flex: 1;
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 9px 10px;
+    outline: none;
+    transition: border-color 0.2s, color 0.2s;
+    color-scheme: dark;
+  }
+  .datetime-row input:focus { border-color: var(--accent-task); color: var(--text); }
+
+  .section-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .section-label::after { content:''; flex:1; height:0.5px; background:var(--border); }
+
+  .items-list { display: flex; flex-direction: column; gap: 6px; }
+
+  .item {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 13px 14px;
+    display: flex; align-items: center; gap: 12px;
+    transition: all 0.25s;
+    animation: slideIn 0.2s ease;
+    overflow: hidden;
+  }
+  @keyframes slideIn { from{opacity:0;transform:translateY(-8px)} to{opacity:1;transform:translateY(0)} }
+
+  .item:hover { border-color: var(--border2); }
+  .item.done { opacity: 0.45; }
+  .item.done .item-name { text-decoration: line-through; }
+
+  .item-check {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    border: 1.5px solid var(--border2);
+    background: transparent;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+    font-size: 11px;
+  }
+  .shop-item .item-check:hover { border-color: var(--accent-shop); background: var(--accent-shop-dim); }
+  .task-item .item-check:hover { border-color: var(--accent-task); background: var(--accent-task-dim); }
+  .item.done .item-check { background: var(--accent-shop); border-color: var(--accent-shop); color: #0a1a0f; }
+  .task-item.done .item-check { background: var(--accent-task); border-color: var(--accent-task); color: #071428; }
+
+  .item-body { flex: 1; min-width: 0; }
+  .item-name { font-size: 15px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item-meta { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 3px; display: flex; align-items: center; gap: 6px; }
+  .alarm-dot { width:6px;height:6px;border-radius:50%;background:var(--accent-task);display:inline-block;animation:blink 2s infinite; }
+  .overdue { color: var(--danger); }
+
+  .item-qty { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .qty-btn {
+    width: 24px; height: 24px;
+    border-radius: 6px;
+    border: 0.5px solid var(--border2);
+    background: var(--surface2);
+    color: var(--muted);
+    font-size: 14px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s; line-height: 1;
+  }
+  .qty-btn:hover { border-color: var(--accent-shop); color: var(--accent-shop); }
+  .qty-num { font-family: var(--mono); font-size: 13px; min-width: 18px; text-align: center; }
+
+  .del-btn {
+    background: transparent; border: none; color: var(--muted);
+    font-size: 16px; cursor: pointer; padding: 4px; border-radius: 6px;
+    transition: all 0.15s; flex-shrink: 0; opacity: 0.5;
+  }
+  .del-btn:hover { color: var(--danger); opacity: 1; background: rgba(248,113,113,0.1); }
+
+  .category-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+  .cat-pill {
+    font-family: var(--mono); font-size: 11px; padding: 5px 10px;
+    border-radius: 20px; border: 0.5px solid var(--border);
+    background: transparent; color: var(--muted); cursor: pointer; transition: all 0.2s;
+  }
+  .cat-pill:hover, .cat-pill.active { border-color: rgba(74,222,128,0.4); background: var(--accent-shop-dim); color: var(--accent-shop); }
+
+  .empty { text-align: center; padding: 48px 20px; color: var(--muted); font-family: var(--mono); font-size: 13px; line-height: 2; }
+  .empty-icon { font-size: 36px; margin-bottom: 12px; }
+
+  .stats-bar { display: flex; gap: 8px; margin-bottom: 20px; }
+  .stat { flex: 1; background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; text-align: center; }
+  .stat-num { font-family: var(--mono); font-size: 20px; font-weight: 500; display: block; }
+  .stat-label { font-size: 11px; color: var(--muted); margin-top: 2px; display: block; }
+
+  .clear-btn {
+    width: 100%; background: transparent; border: 0.5px dashed var(--border2);
+    border-radius: var(--radius-sm); color: var(--muted); font-family: var(--mono);
+    font-size: 11px; padding: 10px; cursor: pointer; margin-top: 16px; transition: all 0.2s;
+  }
+  .clear-btn:hover { border-color: var(--danger); color: var(--danger); background: rgba(248,113,113,0.05); }
+
+  .ics-export-trigger {
+    width: 100%; background: transparent; border: 0.5px solid var(--border2);
+    border-radius: var(--radius-sm); color: var(--muted); font-family: var(--mono);
+    font-size: 11px; padding: 10px; cursor: pointer; margin-top: 10px; transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .ics-export-trigger:hover { border-color: rgba(96,165,250,0.4); color: var(--accent-task); }
+
+  .toast {
+    position: fixed; bottom: 80px; left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--surface2); border: 0.5px solid var(--border2);
+    border-radius: var(--radius-sm); padding: 10px 18px;
+    font-family: var(--mono); font-size: 12px; color: var(--text);
+    z-index: 999; opacity: 0; transition: all 0.3s; white-space: nowrap; pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .install-banner {
+    position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 100%; max-width: 480px;
+    background: var(--surface2); border-top: 0.5px solid var(--border2);
+    padding: 14px 20px; display: none; gap: 12px; align-items: center; z-index: 200;
+    animation: slideUp 0.3s ease;
+  }
+  @keyframes slideUp { from{transform:translateX(-50%) translateY(100%)} to{transform:translateX(-50%) translateY(0)} }
+  .install-banner.show { display: flex; }
+  .install-banner p { font-size: 13px; color: var(--muted); flex: 1; line-height: 1.4; }
+  .install-btn { background: var(--accent-shop); border: none; border-radius: var(--radius-sm); color: #0a1a0f; font-family: var(--sans); font-size: 13px; font-weight: 500; padding: 9px 16px; cursor: pointer; white-space: nowrap; }
+  .dismiss-btn { background: transparent; border: none; color: var(--muted); font-size: 18px; cursor: pointer; padding: 4px; }
+
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 300;
+    display: flex; align-items: flex-end; justify-content: center;
+    opacity: 0; pointer-events: none; transition: opacity 0.25s;
+  }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+
+  .modal {
+    background: var(--surface); border: 0.5px solid var(--border2);
+    border-radius: var(--radius) var(--radius) 0 0;
+    padding: 24px 20px 36px; width: 100%; max-width: 480px;
+    transform: translateY(40px); transition: transform 0.28s cubic-bezier(.4,0,.2,1);
+  }
+  .modal-overlay.open .modal { transform: translateY(0); }
+  .modal-handle { width: 36px; height: 4px; background: var(--border2); border-radius: 2px; margin: 0 auto 20px; }
+  .modal-title { font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 18px; }
+
+  .export-section { margin-bottom: 20px; }
+  .export-section-label { font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: 10px; }
+  .export-items { display: flex; flex-direction: column; gap: 6px; max-height: 200px; overflow-y: auto; }
+
+  .export-item {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--surface2); border: 0.5px solid var(--border);
+    border-radius: var(--radius-sm); padding: 10px 12px;
+    cursor: pointer; transition: border-color 0.15s; user-select: none;
+  }
+  .export-item:hover { border-color: var(--border2); }
+  .export-item.selected { border-color: rgba(96,165,250,0.4); background: var(--accent-task-dim); }
+
+  .export-checkbox {
+    width: 18px; height: 18px; border: 1.5px solid var(--border2); border-radius: 4px;
+    background: transparent; display: flex; align-items: center; justify-content: center;
+    font-size: 10px; flex-shrink: 0; transition: all 0.15s; color: var(--accent-task);
+  }
+  .export-item.selected .export-checkbox { background: var(--accent-task); border-color: var(--accent-task); color: #071428; }
+  .export-item-name { font-size: 14px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .export-item-meta { font-family: var(--mono); font-size: 10px; color: var(--muted); flex-shrink: 0; }
+
+  .select-all-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .select-all-btn { font-family: var(--mono); font-size: 10px; color: var(--accent-task); background: none; border: none; cursor: pointer; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+  .selected-count { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+
+  .modal-actions { display: flex; gap: 8px; margin-top: 22px; }
+
+  .export-btn {
+    flex: 1; background: var(--accent-task); border: none; border-radius: var(--radius-sm);
+    color: #071428; font-family: var(--sans); font-size: 14px; font-weight: 500;
+    padding: 13px; cursor: pointer; transition: opacity 0.15s;
+  }
+  .export-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .export-btn:not(:disabled):active { opacity: 0.8; }
+
+  .cancel-btn {
+    background: var(--surface2); border: 0.5px solid var(--border2); border-radius: var(--radius-sm);
+    color: var(--muted); font-family: var(--sans); font-size: 14px; padding: 13px 20px; cursor: pointer;
+  }
+
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  @media (min-width: 480px) {
+    body { border-left: 0.5px solid var(--border); border-right: 0.5px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+
+<div class="sync-bar" id="sync-bar">
+  <span class="sync-dot"></span>
+  <span id="sync-label">kobler til…</span>
+</div>
+
+<header>
+  <div class="header-top">
+    <span class="app-wordmark">huskelisten</span>
+    <button class="notif-btn" id="notif-btn">
+      <span id="notif-icon">○</span>
+      <span id="notif-label">Varsler av</span>
+    </button>
+  </div>
+  <div class="tabs">
+    <button class="tab active" data-tab="shop" id="tab-shop">
+      <span>Handleliste</span>
+      <span class="count" id="shop-count">0</span>
+    </button>
+    <button class="tab" data-tab="tasks" id="tab-tasks">
+      <span>Huskeliste</span>
+      <span class="count" id="task-count">0</span>
+    </button>
+  </div>
+</header>
+
+<main>
+  <div class="panel active" id="panel-shop">
+    <div class="input-bar">
+      <input type="text" id="shop-input" placeholder="Legg til vare…">
+      <button class="add-btn" id="shop-add-btn">+</button>
+    </div>
+    <div class="category-bar">
+      <button class="cat-pill active" data-cat="alle">alle</button>
+      <button class="cat-pill" data-cat="frukt">🍎 frukt</button>
+      <button class="cat-pill" data-cat="meieri">🥛 meieri</button>
+      <button class="cat-pill" data-cat="kjøtt">🥩 kjøtt</button>
+      <button class="cat-pill" data-cat="brød">🍞 brød</button>
+      <button class="cat-pill" data-cat="drikke">🥤 drikke</button>
+      <button class="cat-pill" data-cat="annet">· annet</button>
+    </div>
+    <div class="stats-bar">
+      <div class="stat"><span class="stat-num" id="shop-total" style="color:var(--text)">0</span><span class="stat-label">varer totalt</span></div>
+      <div class="stat"><span class="stat-num" id="shop-done" style="color:var(--accent-shop)">0</span><span class="stat-label">handlet</span></div>
+      <div class="stat"><span class="stat-num" id="shop-left" style="color:var(--muted)">0</span><span class="stat-label">gjenstår</span></div>
+    </div>
+    <div class="section-label">varer</div>
+    <div class="items-list" id="shop-list"></div>
+    <div class="empty" id="shop-empty"><div class="empty-icon">🛒</div>listen er tom<br>legg til noe ovenfor</div>
+    <button class="clear-btn" id="shop-clear-btn" style="display:none">fjern handlete varer</button>
+    <button class="ics-export-trigger" id="shop-export-btn">↓ &nbsp;eksporter handleliste til Outlook (.ics)</button>
+  </div>
+
+  <div class="panel" id="panel-tasks">
+    <div class="input-bar">
+      <input type="text" id="task-input" placeholder="Ny oppgave…">
+      <button class="add-btn task-btn" id="task-add-btn">+</button>
+    </div>
+    <div class="datetime-row">
+      <input type="date" id="task-date">
+      <input type="time" id="task-time">
+    </div>
+    <div class="stats-bar">
+      <div class="stat"><span class="stat-num" id="task-total" style="color:var(--text)">0</span><span class="stat-label">oppgaver</span></div>
+      <div class="stat"><span class="stat-num" id="task-done-stat" style="color:var(--accent-task)">0</span><span class="stat-label">fullført</span></div>
+      <div class="stat"><span class="stat-num" id="task-overdue" style="color:var(--danger)">0</span><span class="stat-label">forfalt</span></div>
+    </div>
+    <div class="section-label">oppgaver</div>
+    <div class="items-list" id="task-list"></div>
+    <div class="empty" id="task-empty"><div class="empty-icon">✓</div>ingen oppgaver<br>alt er under kontroll</div>
+    <button class="clear-btn" id="task-clear-btn" style="display:none">fjern fullførte oppgaver</button>
+    <button class="ics-export-trigger" id="task-export-btn">↓ &nbsp;eksporter til Outlook-kalender (.ics)</button>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<div class="install-banner" id="install-banner">
+  <p>Installer Huskelisten på<br>hjemskjermen din</p>
+  <button class="install-btn" id="install-btn">Installer</button>
+  <button class="dismiss-btn" id="dismiss-btn">✕</button>
+</div>
+
+<div class="modal-overlay" id="export-modal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="export-modal-title">eksporter til outlook</div>
+    <div class="export-section" id="export-tasks-section">
+      <div class="export-section-label">Huskeliste-oppgaver</div>
+      <div class="select-all-row">
+        <button class="select-all-btn" id="sel-all-tasks">velg alle</button>
+        <span class="selected-count" id="tasks-sel-count">0 valgt</span>
+      </div>
+      <div class="export-items" id="export-tasks-list"></div>
+    </div>
+    <div class="export-section" id="export-shop-section">
+      <div class="export-section-label">Handleliste</div>
+      <div class="select-all-row">
+        <button class="select-all-btn" id="sel-all-shop">velg alle</button>
+        <span class="selected-count" id="shop-sel-count">0 valgt</span>
+      </div>
+      <div class="export-items" id="export-shop-list"></div>
+    </div>
+    <div style="font-size:12px;color:var(--muted);background:var(--surface2);border-radius:var(--radius-sm);padding:10px 12px;margin-top:4px;line-height:1.6;">
+      Bruk <strong style="color:var(--text);font-weight:500">Fil → Importer</strong> i Outlook (ikke dobbeltklikk) for å unngå duplikater ved gjentatt eksport.
+    </div>
+    <div class="modal-actions">
+      <button class="cancel-btn" id="export-cancel-btn">Avbryt</button>
+      <button class="export-btn" id="do-export-btn">Last ned .ics</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js";
+import { getDatabase, ref, onValue, set, remove, update }
+  from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDyAX0OJhqRtYSZvdANGOgloOttzIUJ0H4",
+  authDomain: "huskelisten-87484.firebaseapp.com",
+  databaseURL: "https://huskelisten-87484-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "huskelisten-87484",
+  storageBucket: "huskelisten-87484.firebasestorage.app",
+  messagingSenderId: "294172998872",
+  appId: "1:294172998872:web:9540ddef3d3f7a04892bad"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+let shopItems = [];
+let taskItems = [];
+let activeTab = 'shop';
+let activeCat = 'alle';
+let deferredPrompt = null;
+let swReg = null;
+let notifGranted = Notification.permission === 'granted';
+
+function setSyncStatus(state, label) {
+  const bar = document.getElementById('sync-bar');
+  bar.className = 'sync-bar ' + state;
+  document.getElementById('sync-label').textContent = label;
+}
+
+function toast(msg, dur=2200) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), dur);
+}
+
+function switchTab(tab) {
+  activeTab = tab;
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + tab));
+}
+
+function filterCat(el) {
+  activeCat = el.dataset.cat;
+  document.querySelectorAll('.cat-pill').forEach(p => p.classList.toggle('active', p === el));
+  renderShop();
+}
+
+function fmtDate(iso) {
+  if (!iso) return '';
+  const d = new Date(iso), diff = d - new Date();
+  if (diff < 0) return 'forfalt';
+  if (diff < 3600000) return 'om ' + Math.max(1, Math.round(diff/60000)) + ' min';
+  if (diff < 86400000) return 'i dag ' + d.toLocaleTimeString('no',{hour:'2-digit',minute:'2-digit'});
+  return d.toLocaleDateString('no',{day:'numeric',month:'short'}) +
+    (d.toTimeString().slice(0,5) !== '00:00' ? ' ' + d.toLocaleTimeString('no',{hour:'2-digit',minute:'2-digit'}) : '');
+}
+function isOverdue(iso) { return iso && new Date(iso) < new Date(); }
+
+function handleKey(e, type) { if (e.key === 'Enter') type === 'shop' ? addShopItem() : addTaskItem(); }
+
+/* ---- SHOP ---- */
+async function addShopItem() {
+  const inp = document.getElementById('shop-input');
+  const name = inp.value.trim(); if (!name) return;
+  setSyncStatus('syncing','lagrer…');
+  const id = Date.now();
+  await set(ref(db,'shop/'+id), { id, name, qty:1, cat: activeCat==='alle'?'annet':activeCat, done:false });
+  inp.value = ''; toast('+ '+name);
+}
+
+function renderShop() {
+  const list = document.getElementById('shop-list');
+  const filtered = activeCat==='alle' ? shopItems : shopItems.filter(i => i.cat===activeCat);
+  const sorted = [...filtered.filter(i=>!i.done),...filtered.filter(i=>i.done)];
+  list.innerHTML = sorted.map(item=>`
+    <div class="item shop-item ${item.done?'done':''}" data-id="${item.id}">
+      <button class="item-check" data-action="toggle-shop" data-id="${item.id}">${item.done?'✓':''}</button>
+      <div class="item-body">
+        <div class="item-name">${item.name}</div>
+        <div class="item-meta">${item.cat}</div>
+      </div>
+      <div class="item-qty">
+        <button class="qty-btn" data-action="qty" data-id="${item.id}" data-delta="-1">−</button>
+        <span class="qty-num">${item.qty}</span>
+        <button class="qty-btn" data-action="qty" data-id="${item.id}" data-delta="1">+</button>
+      </div>
+      <button class="del-btn" data-action="del-shop" data-id="${item.id}">×</button>
+    </div>`).join('');
+  const total=shopItems.length, done=shopItems.filter(i=>i.done).length;
+  document.getElementById('shop-total').textContent=total;
+  document.getElementById('shop-done').textContent=done;
+  document.getElementById('shop-left').textContent=total-done;
+  document.getElementById('shop-count').textContent=total-done;
+  document.getElementById('shop-empty').style.display=sorted.length===0?'block':'none';
+  document.getElementById('shop-clear-btn').style.display=done>0?'block':'none';
+}
+
+async function toggleShop(id) {
+  const i=shopItems.find(x=>x.id===id);
+  if(i){setSyncStatus('syncing','lagrer…');await update(ref(db,'shop/'+id),{done:!i.done});}
+}
+
+async function changeQty(id,delta) {
+  const i=shopItems.find(x=>x.id===id);
+  if(i){setSyncStatus('syncing','lagrer…');await update(ref(db,'shop/'+id),{qty:Math.max(1,i.qty+delta)});}
+}
+
+async function deleteShop(id) {
+  setSyncStatus('syncing','sletter…'); await remove(ref(db,'shop/'+id));
+}
+
+async function clearDone(type) {
+  setSyncStatus('syncing','rydder…');
+  if(type==='shop'){
+    await Promise.all(shopItems.filter(i=>i.done).map(i=>remove(ref(db,'shop/'+i.id))));
+    toast('Ryddet handleliste');
+  } else {
+    await Promise.all(taskItems.filter(i=>i.done).map(i=>remove(ref(db,'tasks/'+i.id))));
+    toast('Ryddet huskeliste');
+  }
+}
+
+/* ---- TASKS ---- */
+async function addTaskItem() {
+  const inp=document.getElementById('task-input');
+  const name=inp.value.trim(); if(!name) return;
+  setSyncStatus('syncing','lagrer…');
+  const date=document.getElementById('task-date').value;
+  const time=document.getElementById('task-time').value;
+  const isoStr=date?(time?date+'T'+time:date+'T00:00'):null;
+  const id=Date.now();
+  const item={id,name,due:isoStr||'',done:false};
+  await set(ref(db,'tasks/'+id),item);
+  inp.value='';
+  document.getElementById('task-date').value='';
+  document.getElementById('task-time').value='';
+  if(isoStr&&notifGranted) scheduleNotification(item);
+  toast('+ '+name+(isoStr?' · varsel satt':''));
+}
+
+function renderTasks() {
+  const list=document.getElementById('task-list');
+  const sorted=[...taskItems.filter(i=>!i.done).sort((a,b)=>{
+    if(!a.due&&!b.due)return 0; if(!a.due)return 1; if(!b.due)return -1;
+    return new Date(a.due)-new Date(b.due);
+  }),...taskItems.filter(i=>i.done)];
+  list.innerHTML=sorted.map(item=>{
+    const overdue=!item.done&&isOverdue(item.due);
+    return `<div class="item task-item ${item.done?'done':''}">
+      <button class="item-check" data-action="toggle-task" data-id="${item.id}">${item.done?'✓':''}</button>
+      <div class="item-body">
+        <div class="item-name">${item.name}</div>
+        ${item.due?`<div class="item-meta">${!item.done?'<span class="alarm-dot"></span>':''}<span class="${overdue?'overdue':''}">${fmtDate(item.due)}</span></div>`:''}
+      </div>
+      <button class="del-btn" data-action="del-task" data-id="${item.id}">×</button>
+    </div>`;
+  }).join('');
+  const total=taskItems.length,done=taskItems.filter(i=>i.done).length,overdue=taskItems.filter(i=>!i.done&&isOverdue(i.due)).length;
+  document.getElementById('task-total').textContent=total;
+  document.getElementById('task-done-stat').textContent=done;
+  document.getElementById('task-overdue').textContent=overdue;
+  document.getElementById('task-count').textContent=total-done;
+  document.getElementById('task-empty').style.display=sorted.length===0?'block':'none';
+  document.getElementById('task-clear-btn').style.display=done>0?'block':'none';
+}
+
+async function toggleTask(id) {
+  const i=taskItems.find(x=>x.id===id);
+  if(i){setSyncStatus('syncing','lagrer…');await update(ref(db,'tasks/'+id),{done:!i.done});}
+}
+
+async function deleteTask(id) { setSyncStatus('syncing','sletter…'); await remove(ref(db,'tasks/'+id)); }
+
+async function requestNotifications() {
+  if(!('Notification' in window)){toast('Varsler støttes ikke i denne nettleseren');return;}
+  if(Notification.permission==='granted'){toast('Varsler er allerede aktivert ✓');return;}
+  const perm=await Notification.requestPermission();
+  notifGranted=perm==='granted'; updateNotifBtn();
+  if(notifGranted){
+    toast('Varsler aktivert ✓');
+    taskItems.filter(i=>!i.done&&i.due&&!isOverdue(i.due)).forEach(i=>scheduleNotification(i));
+  } else toast('Varsler ble ikke aktivert');
+}
+
+function updateNotifBtn() {
+  const granted=Notification.permission==='granted';
+  document.getElementById('notif-btn').classList.toggle('granted',granted);
+  document.getElementById('notif-icon').textContent=granted?'●':'○';
+  document.getElementById('notif-label').textContent=granted?'Varsler på':'Varsler av';
+}
+
+function scheduleNotification(item) {
+  if(!swReg||!item.due)return;
+  const delay=new Date(item.due)-Date.now(); if(delay<=0)return;
+  swReg.active&&swReg.active.postMessage({type:'SCHEDULE_NOTIFICATION',id:'task-'+item.id,title:'📋 Huskelisten',body:item.name,delay});
+}
+
+async function installApp() {
+  if(!deferredPrompt)return;
+  deferredPrompt.prompt(); const{outcome}=await deferredPrompt.userChoice;
+  deferredPrompt=null; dismissInstall(); if(outcome==='accepted') toast('App installert ✓');
+}
+
+function dismissInstall() {
+  document.getElementById('install-banner').classList.remove('show');
+  localStorage.setItem('hl_install_dismissed','1');
+}
+
+/* ---- ICS EXPORT ---- */
+let exportSelected={tasks:new Set(),shop:new Set()};
+let exportMode='tasks';
+
+function openExport(mode) {
+  exportMode=mode; exportSelected={tasks:new Set(),shop:new Set()};
+  const ts=document.getElementById('export-tasks-section');
+  const ss=document.getElementById('export-shop-section');
+  if(mode==='tasks'){ts.style.display='block';ss.style.display='none';document.getElementById('export-modal-title').textContent='eksporter huskeliste → outlook';renderExportList('tasks');}
+  else{ts.style.display='none';ss.style.display='block';document.getElementById('export-modal-title').textContent='eksporter handleliste → outlook';renderExportList('shop');}
+  document.getElementById('export-modal').classList.add('open'); updateExportBtn();
+}
+
+function closeExport(){document.getElementById('export-modal').classList.remove('open');}
+
+function renderExportList(type) {
+  const items=type==='tasks'?taskItems:shopItems;
+  const listEl=document.getElementById('export-'+type+'-list');
+  if(items.length===0){listEl.innerHTML='<div style="text-align:center;padding:20px;font-family:var(--mono);font-size:12px;color:var(--muted);">ingen elementer å eksportere</div>';return;}
+  listEl.innerHTML=items.map(item=>{
+    const meta=type==='tasks'?(item.due?fmtDate(item.due):'ingen dato'):(item.qty>1?item.qty+' stk · ':'')+item.cat;
+    return `<div class="export-item" id="exp-${type}-${item.id}" data-action="exp-toggle" data-type="${type}" data-id="${item.id}">
+      <div class="export-checkbox" id="expchk-${type}-${item.id}"></div>
+      <span class="export-item-name">${item.name}</span>
+      <span class="export-item-meta">${meta}</span>
+    </div>`;
+  }).join('');
+  updateSelCount(type);
+}
+
+function toggleExportItem(type,id) {
+  const sel=exportSelected[type]; sel.has(id)?sel.delete(id):sel.add(id);
+  document.getElementById('exp-'+type+'-'+id).classList.toggle('selected',sel.has(id));
+  document.getElementById('expchk-'+type+'-'+id).textContent=sel.has(id)?'✓':'';
+  updateSelCount(type); updateExportBtn();
+}
+
+function selectAll(type) {
+  const items=type==='tasks'?taskItems:shopItems, sel=exportSelected[type];
+  const allSelected=items.every(i=>sel.has(i.id));
+  items.forEach(i=>{
+    allSelected?sel.delete(i.id):sel.add(i.id);
+    const el=document.getElementById('exp-'+type+'-'+i.id);
+    const chk=document.getElementById('expchk-'+type+'-'+i.id);
+    if(el)el.classList.toggle('selected',!allSelected);
+    if(chk)chk.textContent=!allSelected?'✓':'';
+  });
+  updateSelCount(type); updateExportBtn();
+}
+
+function updateSelCount(type){document.getElementById(type+'-sel-count').textContent=exportSelected[type].size+' valgt';}
+function updateExportBtn(){
+  const total=exportSelected.tasks.size+exportSelected.shop.size;
+  const btn=document.getElementById('do-export-btn');
+  btn.disabled=total===0; btn.textContent=total>0?`Last ned .ics (${total} hendelse${total!==1?'r':''})`:'Last ned .ics';
+}
+
+const pad=n=>String(n).padStart(2,'0');
+function todayIcs(){const d=new Date();return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate());}
+function nowIcs(){const d=new Date();return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'T'+pad(d.getHours())+pad(d.getMinutes())+'00';}
+function fmtIcsDate(s){if(!s)return null;const d=new Date(s),ht=s.includes('T')&&!s.endsWith('T00:00');return ht?d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'T'+pad(d.getHours())+pad(d.getMinutes())+'00':d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate());}
+function escIcs(s){return s.replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n');}
+
+function doExport() {
+  const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Huskelisten//NO','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:Huskelisten','X-WR-TIMEZONE:Europe/Oslo'];
+  const stamp=nowIcs()+'Z';
+  taskItems.filter(i=>exportSelected.tasks.has(i.id)).forEach(item=>{
+    const dtStr=item.due?fmtIcsDate(item.due):null, isAllDay=!dtStr||!dtStr.includes('T'), dtstart=dtStr||todayIcs();
+    lines.push('BEGIN:VEVENT','UID:task-'+item.id+'@huskelisten','DTSTAMP:'+stamp,'SUMMARY:'+escIcs('📋 '+item.name),item.done?'STATUS:COMPLETED':'STATUS:NEEDS-ACTION');
+    if(isAllDay){lines.push('DTSTART;VALUE=DATE:'+dtstart,'DTEND;VALUE=DATE:'+dtstart);}
+    else{lines.push('DTSTART:'+dtstart);const end=new Date(item.due);end.setHours(end.getHours()+1);lines.push('DTEND:'+fmtIcsDate(end.toISOString()),'BEGIN:VALARM','TRIGGER:-PT15M','ACTION:DISPLAY','DESCRIPTION:'+escIcs(item.name),'END:VALARM');}
+    lines.push('CATEGORIES:Huskeliste','END:VEVENT');
+  });
+  shopItems.filter(i=>exportSelected.shop.has(i.id)).forEach(item=>{
+    lines.push('BEGIN:VEVENT','UID:shop-'+item.id+'@huskelisten','DTSTAMP:'+stamp,'SUMMARY:'+escIcs('🛒 '+item.name+(item.qty>1?' ×'+item.qty:'')));
+    lines.push('DTSTART;VALUE=DATE:'+todayIcs(),'DTEND;VALUE=DATE:'+todayIcs(),'DESCRIPTION:Kategori: '+escIcs(item.cat)+(item.qty>1?'\\nAntall: '+item.qty:''),'CATEGORIES:Handleliste','END:VEVENT');
+  });
+  lines.push('END:VCALENDAR');
+  const blob=new Blob([lines.join('\r\n')],{type:'text/calendar;charset=utf-8'});
+  const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='huskelisten.ics';a.click();URL.revokeObjectURL(url);
+  closeExport(); const total=exportSelected.tasks.size+exportSelected.shop.size;
+  toast('Eksportert '+total+' hendelse'+(total!==1?'r':'')+' ✓');
+}
+
+/* ---- SERVICE WORKER ---- */
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('./sw.js').then(reg=>{swReg=reg;}).catch(()=>{});
+}
+
+/* ---- BIND ALL EVENTS ---- */
+function bindEvents() {
+  // Tabs
+  document.getElementById('tab-shop').addEventListener('click', () => switchTab('shop'));
+  document.getElementById('tab-tasks').addEventListener('click', () => switchTab('tasks'));
+
+  // Notif
+  document.getElementById('notif-btn').addEventListener('click', requestNotifications);
+
+  // Add buttons
+  document.getElementById('shop-add-btn').addEventListener('click', addShopItem);
+  document.getElementById('task-add-btn').addEventListener('click', addTaskItem);
+
+  // Enter key on inputs
+  document.getElementById('shop-input').addEventListener('keydown', e => { if(e.key==='Enter') addShopItem(); });
+  document.getElementById('task-input').addEventListener('keydown', e => { if(e.key==='Enter') addTaskItem(); });
+
+  // Category pills
+  document.querySelectorAll('.cat-pill').forEach(btn => {
+    btn.addEventListener('click', () => filterCat(btn));
+  });
+
+  // Clear done buttons
+  document.getElementById('shop-clear-btn').addEventListener('click', () => clearDone('shop'));
+  document.getElementById('task-clear-btn').addEventListener('click', () => clearDone('task'));
+
+  // ICS export triggers
+  document.getElementById('shop-export-btn').addEventListener('click', () => openExport('shop'));
+  document.getElementById('task-export-btn').addEventListener('click', () => openExport('tasks'));
+
+  // Install banner
+  document.getElementById('install-btn').addEventListener('click', installApp);
+  document.getElementById('dismiss-btn').addEventListener('click', dismissInstall);
+
+  // Export modal
+  document.getElementById('export-modal').addEventListener('click', e => {
+    if(e.target === document.getElementById('export-modal')) closeExport();
+  });
+  document.getElementById('export-cancel-btn').addEventListener('click', closeExport);
+  document.getElementById('do-export-btn').addEventListener('click', doExport);
+  document.getElementById('sel-all-tasks').addEventListener('click', () => selectAll('tasks'));
+  document.getElementById('sel-all-shop').addEventListener('click', () => selectAll('shop'));
+
+  // Event delegation for dynamically rendered list items
+  document.getElementById('shop-list').addEventListener('click', e => {
+    const btn = e.target.closest('[data-action]');
+    if(!btn) return;
+    const id = Number(btn.dataset.id);
+    const action = btn.dataset.action;
+    if(action==='toggle-shop') toggleShop(id);
+    else if(action==='del-shop') deleteShop(id);
+    else if(action==='qty') changeQty(id, Number(btn.dataset.delta));
+  });
+
+  document.getElementById('task-list').addEventListener('click', e => {
+    const btn = e.target.closest('[data-action]');
+    if(!btn) return;
+    const id = Number(btn.dataset.id);
+    const action = btn.dataset.action;
+    if(action==='toggle-task') toggleTask(id);
+    else if(action==='del-task') deleteTask(id);
+  });
+
+  // Event delegation for export lists (rendered dynamically)
+  document.getElementById('export-tasks-list').addEventListener('click', e => {
+    const el = e.target.closest('[data-action="exp-toggle"]');
+    if(el) toggleExportItem(el.dataset.type, Number(el.dataset.id));
+  });
+  document.getElementById('export-shop-list').addEventListener('click', e => {
+    const el = e.target.closest('[data-action="exp-toggle"]');
+    if(el) toggleExportItem(el.dataset.type, Number(el.dataset.id));
+  });
+
+  // PWA install prompt
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault(); deferredPrompt = e;
+    if(!localStorage.getItem('hl_install_dismissed'))
+      document.getElementById('install-banner').classList.add('show');
+  });
+}
+
+/* ---- INIT ---- */
+updateNotifBtn();
+bindEvents();
+
+setSyncStatus('syncing', 'kobler til…');
+
+onValue(ref(db, 'shop'), snap => {
+  const data = snap.val();
+  shopItems = data ? Object.values(data).sort((a,b) => b.id - a.id) : [];
+  renderShop();
+  setSyncStatus('synced', 'synkronisert');
+}, err => {
+  console.error('Firebase shop feil:', err);
+  setSyncStatus('error', 'tilkoblingsfeil – sjekk konsoll');
+});
+
+onValue(ref(db, 'tasks'), snap => {
+  const data = snap.val();
+  taskItems = data ? Object.values(data) : [];
+  renderTasks();
+  setSyncStatus('synced', 'synkronisert');
+}, err => {
+  console.error('Firebase tasks feil:', err);
+  setSyncStatus('error', 'tilkoblingsfeil – sjekk konsoll');
+});
+
+setInterval(()=>{ if(activeTab==='tasks') renderTasks(); }, 30000);
+</script>
+</body>
+</html>
